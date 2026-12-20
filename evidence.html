@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence &amp; sources — Journey of a Load (AMD Zen 5)</title>
+<meta name="description" content="Every number and claim used in the Zen 5 load-journey walkthrough, with verbatim quotes from AMD documentation, the AMD64 architecture manual, DRAM standards and third-party measurements.">
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('z5-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/evidence.css">
+</head>
+<body class="ev-page">
+<a class="ev-skip" href="#ev-main">Skip to content</a>
+
+<header class="ev-header" role="banner">
+  <div class="ev-header-inner">
+    <a class="ev-back" href="index.html">← Back to the journey</a>
+    <div class="ev-titles">
+      <h1>Evidence &amp; sources</h1>
+      <p class="ev-subtitle">Journey of a Load — AMD Zen 5 (Ryzen 9 9950X)</p>
+    </div>
+    <nav class="ev-toc" aria-label="On this page">
+      <ul>
+        <li><a href="#ev-facts">Facts</a></li>
+        <li><a href="#ev-corrections">Corrections</a></li>
+        <li><a href="#ev-assumptions">Assumptions</a></li>
+        <li><a href="#ev-derived">Derived numbers</a></li>
+        <li><a href="#ev-sources">Sources</a></li>
+      </ul>
+    </nav>
+    <button type="button" class="btn ev-theme" id="ev-theme" aria-label="Switch colour theme">
+      <span aria-hidden="true" class="ev-theme-icon">◐</span> <span class="ev-theme-text">Theme</span>
+    </button>
+  </div>
+</header>
+
+<main id="ev-main" class="ev-main" tabindex="-1">
+  <section class="ev-intro" aria-labelledby="ev-policy-h">
+    <h2 id="ev-policy-h">How the evidence works</h2>
+    <div class="ev-intro-grid">
+      <div class="ev-policy">
+        <p>Every number, structure size and behaviour shown in the walkthrough is a <b>fact</b> on this page. Each fact has a short <b>claim</b>, the <b>value</b> used on the site, and — wherever possible — a <b>verbatim quote</b> with the exact place in the source (section, page or slide) so you can check it yourself.</p>
+        <p>When sources disagree or overlap, we prefer them in this order:</p>
+        <ol class="ev-order">
+          <li><b>Primary AMD documentation</b> — the Zen 5 Software Optimization Guide, AMD’s Hot Chips 2024 slides, the product page, and AMD-contributed Linux performance-counter definitions.</li>
+          <li><b>The AMD64 architecture specification</b> (APM Vol. 2) — what <em>every</em> AMD64 CPU must do, e.g. how page tables are laid out.</li>
+          <li><b>Memory standards &amp; DRAM vendors</b> — JEDEC DDR5 and Micron white papers.</li>
+          <li><b>Third-party measurements</b> — microbenchmarks, research papers and OS reports; used only where AMD publishes nothing.</li>
+        </ol>
+        <p><b>Derived</b> values are computed from other facts and always show their math. <b>Assumptions</b> are things the model needs but nobody documents publicly — they are listed explicitly instead of being hidden in the animation.</p>
+      </div>
+      <div class="ev-legend-box">
+        <h3 id="ev-legend-h">Kinds of evidence</h3>
+        <ul class="ev-legend" id="ev-legend" aria-labelledby="ev-legend-h"></ul>
+        <p class="ev-sim-note" id="ev-sim-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ev-facts" class="ev-facts" aria-labelledby="ev-facts-h">
+    <h2 id="ev-facts-h">All facts</h2>
+    <form class="ev-filters" id="ev-filters" autocomplete="off" role="search" aria-label="Filter facts" onsubmit="return false;">
+      <fieldset class="ev-kinds">
+        <legend>Kind</legend>
+        <div id="ev-kind-boxes" class="ev-kind-boxes"></div>
+      </fieldset>
+      <div class="ev-field">
+        <label for="ev-topic">Topic</label>
+        <select id="ev-topic"><option value="">All topics</option></select>
+      </div>
+      <div class="ev-field ev-field-grow">
+        <label for="ev-search">Search</label>
+        <input type="search" id="ev-search" placeholder="claim, quote, source, id… e.g. victim, 4096, JEDEC" autocomplete="off">
+      </div>
+      <div class="ev-field ev-field-end">
+        <button type="button" class="btn" id="ev-reset">Reset filters</button>
+        <p class="ev-count" id="ev-count" aria-live="polite" role="status"></p>
+      </div>
+    </form>
+    <div id="ev-groups" class="ev-groups">
+      <noscript><p>This page needs JavaScript to list the facts (they live in <code>js/facts.js</code>).</p></noscript>
+    </div>
+    <p class="ev-empty" id="ev-empty" hidden>No facts match these filters.</p>
+  </section>
+
+  <section id="ev-corrections" class="ev-section" aria-labelledby="ev-corr-h">
+    <h2 id="ev-corr-h">Corrections to the original sketch</h2>
+    <p class="ev-lead">The walkthrough started from a hand-drawn sketch of the load path. Much of it holds up; some parts are simplified, use generic textbook names, or differ on Zen 5. Each row links to the facts that settle it.</p>
+    <div class="ev-table-wrap">
+      <table class="ev-table ev-corr" id="ev-corr-table">
+        <caption class="ev-vh">Sketch statements compared with Zen 5 / AMD64 reality</caption>
+        <thead><tr><th scope="col">Sketch said</th><th scope="col">Zen 5 / AMD64 reality</th><th scope="col">Evidence</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="ev-assumptions" class="ev-section" aria-labelledby="ev-ass-h">
+    <h2 id="ev-ass-h">Assumptions &amp; what is not publicly documented</h2>
+    <p class="ev-lead">A model has to decide things that AMD does not publish (or that the scenario simply fixes). These are the decisions, and why each one is needed. If you know better evidence for any of them, it can replace the assumption.</p>
+    <ol class="ev-ass-list" id="ev-ass-list"></ol>
+  </section>
+
+  <section id="ev-derived" class="ev-section" aria-labelledby="ev-der-h">
+    <h2 id="ev-der-h">Derived numbers</h2>
+    <p class="ev-lead">Numbers the site computes from documented facts. Check the arithmetic yourself.</p>
+    <div class="ev-table-wrap">
+      <table class="ev-table ev-der" id="ev-der-table">
+        <caption class="ev-vh">Derived values with their formulas and inputs</caption>
+        <thead><tr><th scope="col">Value</th><th scope="col">Formula</th><th scope="col">What it means</th><th scope="col">Derived from</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="ev-sources" class="ev-section" aria-labelledby="ev-src-h">
+    <h2 id="ev-src-h">Sources</h2>
+    <p class="ev-lead" id="ev-src-lead"></p>
+    <ol class="ev-biblio" id="ev-biblio"></ol>
+  </section>
+</main>
+
+<footer class="ev-footer" role="contentinfo">
+  <p><a href="index.html">← Back to the journey</a> · Facts live in <code>js/facts.js</code>; quotes are verbatim (ellipses “…” mark omitted text). Latencies are approximate.</p>
+</footer>
+
+<script src="js/facts.js"></script>
+<script src="js/address.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/evidence.js"></script>
+</body>
+</html>

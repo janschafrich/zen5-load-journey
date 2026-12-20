@@ -1,0 +1,774 @@
+Next Generation
+“Zen 5” Core
+Brad Cohen and Mahesh Subramony
+Co-author: Mike Clark
+
+Hot Chips 2024
+     The “ZEN” Path
+
+
+
+
+    2020                                                                                                                                       2024
+                              “ZEN 3”                   “ZEN 4”                                        “ZEN 5”
+                 ▪ +19% IPC3 over “Zen 2”          ▪ +14% IPC over “Zen 3”            ▪ +16% IPC3 over “Zen 4”
+                 ▪ 8-core complex                  ▪ AVX-512 on FP-256                ▪ AVX-512 variants, FP-512
+                 ▪ 32/16MB L3 per complex          ▪ 1M L2                            ▪ 8-wide dispatch, 6 ALU
+                 ▪ CET shadow stack                ▪ VNNI and BFLOAT16                ▪ Dual pipe fetch/decode
+                 ▪ 7nm/6nm                         ▪ 5nm/4nm                          ▪ 4nm/3nm
+
+
+
+
+2   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024                             *1. R5K-003;2.: EPYC-038; 3. all results are ‘up to’. See endnote GNR-03
+                                                   Design Objectives
+                                                   Performance
+                                                   ▪ Deliver another major 1T and 2T performance increase
+                                                   ▪ Balanced cross-core 1T and 2T instruction and data throughput
+                                                   ▪ Create front end parallelism
+                                                   ▪ Increased execution parallelism
+                                                   ▪ High throughput, efficient data movement and prefetching
+                                                   ▪ AVX512 with 512bit FP datapath for throughput and AI uplift
+
+                                                   New Capabilities
+                                                   ▪ Additional ISA extensions
+                                                   ▪ New security features
+
+                                                   Platform Support
+                                                   ▪ Deliver “Zen 5” and “Zen 5c” core variants
+                                                   ▪ Support configurable FP512/FP256 datapath
+                                                   ▪ Support scaling and energy efficiency
+
+
+
+
+3   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” Microarchitecture
+     Overview                                                                    L1I Cache
+                                                                          32KB 8-way, 32B fetch x2
+                                                                                                            Branch Prediction
+                                                                                                             2-taken, TAGE
+
+     2 Threads/Core                                                                Decode                        Op Cache
+                                                                                  4-wide x2            6K inst/fused inst, 6-wide x2
+     NextGen Branch Predictor
+                                                                                                  UOPQ
+     Caches                                                                                   Dispatch, 8-wide
+     ▪ I-Cache: 32KB, 8-way; 2x 32B fetch/cycle
+                                                                  NSQ, 96-entry
+     ▪ Op-Cache: 6K inst; 2x 6-wide fetch/cycle
+     ▪ D-Cache: 48KB, 12-way; 4 mem ops/cycle                Vector Rename, 6-wide                                         Integer Rename, 8-wide
+     ▪ L2-Cache: 1MB, 16-way
+                                                   Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                      Scheduler
+     Dual I-Fetch/decode pipes, 4 inst/pipe              Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+     8 ops/cycle dispatched to Integer or FP
+                                                   FMUL           FMUL             StD    StD           ALU ALU ALU ALU ALU ALU
+                                                        FADD           FADD                                                                  AGU AGU AGU AGU
+     Execution capabilities                         FMA            FMA             IntD   IntD          Mul Mul Mul Br   Br  Br
+
+     ▪ 6 integer ALU                                                                              Load/Store Queues
+     ▪ 4 AGU, 4 addresses to LS per cycle
+     ▪ 4 FP ops/cycle; 2cycle FADD                        L1D Cache
+                                                         48KB 12-way                                                   L2 Cache
+     TLBs                                                4 read, 2 write                                              1MB 16-way
+                                                       64B fill, 64B victim
+     ▪ L1: 64entry ITLB, 96entry DTLB
+     ▪ L2: 2K ITLB; 4K DTLB everything but 1G
+
+4   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” Delivers a
+     New Level of Balanced                                                         L1I Cache
+                                                                            32KB 8-way, 32B fetch x2
+                                                                                                                   Branch Prediction
+                                                                                                                    2-taken, TAGE
+
+     Throughput                                                                     Decode                              Op Cache
+                                                                                   4-wide x2                  6K inst/fused inst, 6-wide x2
+
+     Front end parallelism                                                                                UOPQ
+                                                                                                  Dispatch, 8-wide
+     ▪ 2 predicted taken branches per cycle
+     ▪ 2x Op Cache pipes                                             NSQ, 96-entry
+
+     ▪ 2x Instruction fetch/decode pipes                        Vector Rename, 6-wide                                                 Integer Rename, 8-wide
+     ▪ 8 wide dispatch
+                                                   Sch, 38-entry Sch, 38-entry Sch, 38-entry                                 Scheduler                         Scheduler
+     Execution                                         Vector Registers, 512b, 384-entry                              General-Purpose Registers, 64b, 240-entry
+     ▪ Integer: 6ALU, 4AGU addresses->LS
+                                                   FMUL      FMUL                       StD      StD           ALU ALU ALU ALU ALU ALU
+     ▪ FPU: full 512b AVX512 datapaths              FMA
+                                                        FADD
+                                                              FMA
+                                                                  FADD
+                                                                                        IntD     IntD          Mul Mul Mul Br   Br  Br
+                                                                                                                                                          AGU AGU AGU AGU
+
+     ▪ FPU: 4 execution pipes
+                                                   2x512b load data/cycle       1x512b store data/cycle       4x64b load data/cycle       4 addresses/cycle
+     Dataflow                                                                                             Load/Store Queues
+     ▪ 4 load pipes support 2, 512b AVX512 pipes
+                                                                                         64B/cycle
+     ▪ 48K,12-way L1D cache delivers                     L1D Cache
+                                                        48KB 12-way                                                                        L2 Cache
+       4 memops/cycle                                   4 read, 2 write                    64B/cycle to L1I                               1MB 16-way
+     ▪ 2x width L2 cache <-> L1I and L1D caches       64B fill, 64B victim
+
+
+
+5   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” Instruction
+     Fetch Advances                                                              L1I Cache
+                                                                          32KB 8-way, 32B fetch x2
+                                                                                                            Branch Prediction
+                                                                                                             2-taken, TAGE
+
+                                                                                   Decode                        Op Cache
+     Branch prediction: fewer bubbles,                                            4-wide x2            6K inst/fused inst, 6-wide x2
+
+     more accuracy, and throughput                                                                UOPQ
+
+     ▪ Zero-bubble conditional branches                                                       Dispatch, 8-wide
+
+     ▪ L2-sized (16K) L1 BTB and larger TAGE                      NSQ, 96-entry
+     ▪ Larger return address stack (52entry)                 Vector Rename, 6-wide                                         Integer Rename, 8-wide
+     ▪ 2 taken predictions/cycle
+                                                   Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                      Scheduler
+     Memory Management                                   Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+     ▪ Aggressive fetch hides L2 & tablewalk
+                                                   FMUL           FMUL             StD    StD           ALU ALU ALU ALU ALU ALU
+       latencies                                    FMA
+                                                        FADD
+                                                                   FMA
+                                                                       FADD
+                                                                                   IntD   IntD          Mul Mul Mul Br   Br  Br
+                                                                                                                                             AGU AGU AGU AGU
+
+     ▪ 4x the L2 ITLB (2048 entry)
+                                                                                                  Load/Store Queues
+
+     Icache latency and bandwidth
+                                                          L1D Cache
+     ▪ 64B/cycle fetch                                   48KB 12-way                                                   L2 Cache
+     ▪ 2 instruction fetch streams                       4 read, 2 write                                              1MB 16-way
+                                                       64B fill, 64B victim
+
+
+
+
+6   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” Instruction
+     Decode Advances                                                               L1I Cache
+                                                                            32KB 8-way, 32B fetch x2
+                                                                                                              Branch Prediction
+                                                                                                               2-taken, TAGE
+
+                                                                                     Decode                        Op Cache
+     OpCache: higher density with                                                   4-wide x2            6K inst/fused inst, 6-wide x2
+
+     greater coverage and throughput                                                                UOPQ
+
+     ▪ 33% more entry associativity (16-way)                                                    Dispatch, 8-wide
+
+     ▪ Dense entries store 6 instructions or fused                  NSQ, 96-entry
+       instruction, not ops
+                                                               Vector Rename, 6-wide                                         Integer Rename, 8-wide
+     ▪ 2 OC pipes x 6 inst/pipe =>12 inst/cycle
+                                                     Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                      Scheduler
+     Dual Decode Pipes
+                                                           Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+     ▪ 2 pipes support parallel independent
+       instruction streams/basic blocks              FMUL
+                                                          FADD
+                                                                    FMUL
+                                                                         FADD
+                                                                                     StD    StD           ALU ALU ALU ALU ALU ALU
+                                                                                                                                               AGU AGU AGU AGU
+                                                      FMA            FMA             IntD   IntD          Mul Mul Mul Br   Br  Br
+     ▪ 4 inst/cycle throughput per pipe
+                                                                                                    Load/Store Queues
+     ▪ SMT mode gives each thread a pipe
+
+     8-wide dispatch to Int and FP                          L1D Cache
+                                                           48KB 12-way                                                   L2 Cache
+     execution                                             4 read, 2 write                                              1MB 16-way
+                                                         64B fill, 64B victim
+
+
+
+
+7   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” Integer Execution
+     Advances                                                                    L1I Cache
+                                                                          32KB 8-way, 32B fetch x2
+                                                                                                            Branch Prediction
+                                                                                                             2-taken, TAGE
+
+                                                                                   Decode                        Op Cache
+     8-wide dispatch, rename, retire                                              4-wide x2            6K inst/fused inst, 6-wide x2
+
+                                                                                                  UOPQ
+     Integer scheduler advances                                                               Dispatch, 8-wide
+     ▪ Unified with age matrix
+                                                                  NSQ, 96-entry
+     ▪ More symmetry, simplifying pick
+                                                             Vector Rename, 6-wide                                         Integer Rename, 8-wide
+     6 ALU with 3 multipliers, 3 branch units
+                                                   Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                      Scheduler
+     4 AGU feed a wider LS with 4 memory                 Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+     addresses per cycle
+                                                   FMUL           FMUL             StD    StD           ALU ALU ALU ALU ALU ALU
+                                                        FADD           FADD                                                                  AGU AGU AGU AGU
+                                                    FMA            FMA             IntD   IntD          Mul Mul Mul Br   Br  Br
+     Execution window growth
+     ▪ Scheduler growth                                                                           Load/Store Queues
+
+     ▪ 240 entry physical register file
+                                                          L1D Cache
+     ▪ ROB/retire queue 448/224 1T/2T entries            48KB 12-way                                                   L2 Cache
+                                                         4 read, 2 write                                              1MB 16-way
+                                                       64B fill, 64B victim
+
+
+
+
+8   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+     “Zen 5” FP/Vector
+     Execution                                                                   L1I Cache
+                                                                          32KB 8-way, 32B fetch x2
+                                                                                                            Branch Prediction
+                                                                                                             2-taken, TAGE
+
+                                                                                   Decode                        Op Cache
+     FP major features/changes                                                    4-wide x2            6K inst/fused inst, 6-wide x2
+
+     ▪ AVX512 with full 512b datapath                                                             UOPQ
+                                                                                              Dispatch, 8-wide
+     More bandwidth, less latency
+                                                                  NSQ, 96-entry
+     ▪ Full FP512 execution datapath
+     ▪ 4 1op/cycle execution pipelines                       Vector Rename, 6-wide                                         Integer Rename, 8-wide
+
+     ▪ 2 LS/integer register pipelines             Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                           Scheduler
+
+     ▪ 2 512b loads/cycle, 1 512b store/cycle            Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+     ▪ 2cycle FADD
+                                                   FMUL           FMUL             StD    StD           ALU ALU ALU ALU ALU ALU
+                                                        FADD           FADD                                                                       AGU AGU AGU AGU
+                                                    FMA            FMA             IntD   IntD          Mul Mul Mul Br   Br  Br
+     Execution window growth
+     ▪ NSQ growth with 8-wide dispatch in                                                         Load/Store Queues
+
+     ▪ 3 larger schedulers: 1/pipe pair
+                                                          L1D Cache
+     ▪ Physical register file doubles                    48KB 12-way                                                   L2 Cache
+                                                         4 read, 2 write                                              1MB 16-way
+     ▪ ROB/retire queue growth                         64B fill, 64B victim
+
+
+
+
+9   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024                                                                                 Notes: NSQ = non-scheduling queue
+      “Zen 5” Load/Store
+      Advances                                                                                 L1I Cache
+                                                                                        32KB 8-way, 32B fetch x2
+                                                                                                                          Branch Prediction
+                                                                                                                           2-taken, TAGE
+
+      48KB 12-way L1D keeping 4-cycle load-to-use                                                Decode                        Op Cache
+                                                                                                4-wide x2            6K inst/fused inst, 6-wide x2
+      More Bandwidth
+                                                                                                                UOPQ
+      ▪ 4 LS pipes for a mix of 4 loads/2 stores per cycle
+                                                                                                            Dispatch, 8-wide
+      ▪ 4 Integer load pipes support 2, 512b AVX512 pipes
+      ▪ 2 store commit per cycle                                                NSQ, 96-entry
+      ▪ 64B fill/victim from/to L2 DCache
+                                                                           Vector Rename, 6-wide                                         Integer Rename, 8-wide
+      ▪ String store optimizations - eliminates dest mem read,
+        frees bandwidth if the Store will overwrite the block    Sch, 38-entry Sch, 38-entry    Sch, 38-entry                      Scheduler                      Scheduler
+
+      Larger In-Flight Window                                          Vector Registers, 512b, 384-entry                       General-Purpose Registers, 64b, 240-entry
+      ▪ Load and store queue growth
+                                                                 FMUL           FMUL             StD    StD           ALU ALU ALU ALU ALU ALU
+      ▪ Store coalescing buffer growth                            FMA
+                                                                      FADD
+                                                                                 FMA
+                                                                                     FADD
+                                                                                                 IntD   IntD          Mul Mul Mul Br   Br  Br
+                                                                                                                                                           AGU AGU AGU AGU
+
+      ▪ More in-flight misses (scalable tracking)
+                                                                                                                Load/Store Queues
+      ▪ Scalable load ordering queue
+
+      Data prefetching                                                  L1D Cache
+      ▪ New 2D stride prefetcher also improves stream                  48KB 12-way                                                   L2 Cache
+        and region prefetchers                                         4 read, 2 write                                              1MB 16-way
+                                                                     64B fill, 64B victim
+      ▪ Extends workload pattern recognition
+
+
+
+10   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      “Zen 5” Cache Hierarchy
+                                                    core complex die (CCD)
+
+                                                      test logic        link to IOD       pwr mgmt
+      2x L2/core interface bandwidth
+                                                                             XI   XI
+      ▪ 64B/clk -> L1I                               fp engine L2                      L2 engine fp
+      ▪ 64B/clk -> L1D
+      ▪ 64B/clk <- L1D
+                                                     fp engine L2                      L2 engine fp
+      2x L2 associativity, now 16-way                                         L3
+      Improved L3 latency                            fp engine L2                      L2 engine fp
+      ▪ "Zen 5" 8c32m - 3.5 cycles less
+
+      Supports more L3 in-flight misses              fp engine L2                      L2 engine fp
+
+      Configurability                                      core
+      ▪ L3 per core example (32M/16M L3)                              cache hierarchy
+      ▪ 4MB/core (8c32M)
+      ▪ 2MB/core (8c16M)                                            core complex (CCX)
+
+
+
+
+11   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      “Zen 5” Family
+
+
+      "Zen 5" family members
+      ▪ "Zen 5" – max 1T performance
+      ▪ "Zen 5c" – perf/w & perf/area optimized
+
+      "Zen 5" family members bring
+      ▪ Better optimization/targeted solutions -> end use
+      ▪ Software consistency and ease of use
+
+      "Zen 5" family enables platform breadth
+      ▪ "Zen 5" and "Zen 5c" provide
+        scalability/performance options
+
+
+
+
+12   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024           images not to scale
+      New “Zen 5” ISA
+
+          Attribute                                 ISA Feature
+
+                                                    ▪ MOVDIRI/MOVD64B – move 4,8 or 64 bytes as a direct store, bypassing caches
+                                                    ▪ VP2INTERSECT[DQ] – AVX512 vector pair intersection to a pair of mask registers
+        Instructions
+                                                    ▪ VNNI/VEX – extends AVX512 instruction to VEX encoding
+                                                    ▪ PREFETCH[I*] – software prefetch of instruction lines into cache hierarchy
+
+                                                    ▪ PMC virtualization – provides security for a guest vs. hypervisor; isolates PMC/guest
+        Kernel/Virtualization/QoS
+                                                    ▪ QoS for CDMA
+
+                                                    ▪ SEV – secure AVIC
+        Security                                    ▪ SEV – enhanced perf and HV controls
+                                                    ▪ SEV-SNP segmented RMP – reverse map table
+
+                                                    ▪ L3X PMC – stacked L3 PMCs
+        Perf Analysis/Trace
+                                                    ▪ General enhancements
+
+
+13   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      “Zen 5” Power Efficiencies
+      "Zen 5" builds upon "Zen" family Perf/Watt advantages
+
+      ▪ Continued Power Gating Improvements
+      ▪ Continued 2T support – major perf/watt benefits
+      ▪ Reduced power state entry/exit times
+      ▪ Better branch prediction – eliminate wasted work
+      ▪ Optimizing operations - eliminating operations and bus,
+        cache hierarchy, inter-core traffic
+          − Optimizing string operations
+          − Prefetcher effectiveness and efficiencies
+
+      ▪ Power efficiencies => System performance increase
+
+
+
+
+14   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      Key “Zen 5” vs. “Zen 4” Advances
+
+
+
+
+15   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      “Zen 5” IPC Uplift for PCs
+
+
+
+
+16   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024   *all results are ‘up to’. See endnote GNR-03
+      5th Gen AMD EPYC “Turin” Processors
+      Molecular Dynamics with NAMD
+
+
+
+
+          AI throughput performance leadership
+
+
+
+
+17   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024   See endnote CTT-001   Llama 2, -7B, INT4, Token Generation Latency at 50 ms, See endnote CTT-002
+      “Zen 5” Core Complex Speeds and Feeds
+
+      ▪ Double the L2 associativity
+
+
+
+
+                                                                                                             64B/cycle
+      ▪ Double the L2 bandwidth
+
+
+
+
+                                                                                                                                    32B/cycle
+                                                                             2 x 32B fetch          32K
+      ▪ Low latency L3 with 320 L3 in-flight misses                                                I Cache
+
+
+
+
+                                                               Core 0
+                                                                                                    8-way                1MB L2
+      ▪ Baseline from “Zen 4”                                                                                             I+D
+                                                                                                                         Cache
+                                                                        4 Load (Max 2 for 512b)
+          − Fast private 1MB L2 cache                                                               48K                  16-way
+          − L3 shared among all cores in the complex
+
+
+
+
+                                                                                                                                                          32B/cycle
+                                                                                                   D Cache
+                                                                                                   12-way
+          − L3 is filled from L2 victims                                                                                                        32MB L3
+
+
+
+
+                                                                                                             64B/cycle
+                                                                        2 Store (Max 1 for 512b)
+          − L2 tags duplicated in L3 for probe filtering and                                                                                      I+D
+            fast cache transfer                                                                                                                  Cache
+                                                                                                                                                 16-way
+
+                                                                                                                           Core 1
+
+
+                                                                                                                             …
+
+
+                                                                                                                           Core 7
+
+
+
+18   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      “Zen 5” Core Complexes Across SoCs
+                                                        “Granite Ridge”
+                                                        ▪ Homogenous architecture
+                                                        ▪ Up to 2 core complex die (CCD)
+                                    8 "Zen 5"
+                                     32MB L3
+                                                        ▪ Each CCD: 8 "Zen 5" – 32MB L3
+                                                          core complex (CCX)
+
+
+                                                        “Strix Point”
+                                                        ▪ Heterogenous architecture
+                   4 "Zen 5"               8 "Zen 5c"   ▪ Dual CCXs
+                    16MB L3                   8MB L3
+                                                        ▪ 4 "Zen 5" – 16MB L3, 8 "Zen 5c" – 8MB L3
+
+
+                                                        Futures
+                                                        ▪ Smaller, larger CCXs
+                                                        ▪ Homogenous or heterogenous
+                                 Zen 5, Zen5c
+                                        More..
+                                                        ▪ Data center to embedded
+
+
+
+19   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      AMD “Strix Point” SoC
+                                                                                                                     “Zen 5” CCXs
+         CPU                                        IO
+                                                                                                   CPU CORE                      CPU CORE             CPU CORE
+         ▪ 4C8T "Zen 5" – 1MB L2/core,              ▪ 128b LPDDR5/DDR5
+
+
+
+
+                                                                               X32 DDR5 / LPDDR5
+           16MB L3 CCX                                (7500/5600 MT/s)                                                                                                          USB4®                                                  Complete
+                                                                                                   CPU CORE                      CPU CORE   8MB       CPU CORE                                 NVMe
+         ▪ 8C16T "Zen 5c" – 1MB L2/core,            ▪ 16L PCIe Gen4                                             16MB L3                                              PCIe 4.0   USB 3.1       PCIe 4.0    Wireless      PCIe 4.0
+                                                                                                                                                                                                                                       System
+                                                                                                                                             L3                       GPP       USB 2.0        SATA
+                                                                                                                                                                                                         Managability   Discrete
+                                                                                                                                                                                                                                       Connectivity
+                                                                                                                 Cache                                                          USB-C®
+                                                                                                                                                                                                         Subsystem
+                                                                                                                                                                                                                         GFX
+           8MB L3 CCX                               ▪ 4 simultaneous display                       CPU CORE                      CPU CORE   Cache     CPU CORE                  (w/DP Mode)
+
+
+
+
+         ▪ Datapath – 32B/cycle port each             streams
+                                                                                                   CPU CORE                      CPU CORE             CPU CORE
+
+
+
+
+                                                                               X32 DDR5 / LPDDR5
+                                                    ▪ 8 USB ports
+         GPU                                         − 2 USB4 v1
+         ▪ 8 WGP (16 CU) RDNA 3.5                    − 1 USB3 Type-C                                                                              Infinity Fabric
+                                                     − 2 USB3.2 Gen2
+         ▪ Datapath – 4 x 32B/cycle ports
+                                                     − 3 USB2
+                                                                                                                                                                                                                                       Accelerated
+                                                    ▪ I2c, SPI/eSPI, GPIO
+
+
+
+
+                                                                               X32 DDR5 / LPDDR5
+         NPU                                                                                                  RDNA3.5                                                                               Multimedia                         Multimedia
+                                                                                                                                                    AMD                                System
+                                                                                                     (Up to 16 Compute Units)         Microsoft
+                                                                                                                                                   Platform                            Manage        Engines                           Experience
+         ▪ 4 x 8 Array XDNA 2 Inference Engine                                                                                         Pluton
+                                                                                                                                      Processor
+                                                                                                                                                   Security                             ment
+                                                                                                                                                                                        Unit
+                                                                                                                                                  Processor
+         ▪ Datapath – 32B/cycle
+                                                                                                                                                                    XDNA2
+                                                                                                         2MB L2 Cache                                               Inference
+         Accelerators / uControllers                                                                        16 CU                                                    Engine
+
+
+
+
+                                                                               X32 DDR5 / LPDDR5
+                                                                                                            4RB+                      Display Controller                                                                               Integrated
+         ▪ Video encode/decode                                                                                                                                                                      Video
+                                                                                                                                                                                                    Codec         ACP
+                                                                                                                                                                                                                              Sensor
+                                                                                                                                                                                                                                       Sensor
+                                                                                                                                        4 Display Support                                 FCH                                 Fusion
+         ▪ Audio co-processor                                                                                                           DISPLAYPORT 2                                                                          Hub     Fusion
+                                                                                                                                           HDMI® 2.1                                                                                   Hub
+         ▪ Display controller
+         ▪ System management, security,
+           wireless manageability
+                                                                                                      AMD Radeon 800M Graphics
+                                                                                                                                              “Strix Point” SoC
+
+
+
+20   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      AMD RDNA 3.5
+      Mobile Optimized RDNA 3 Architecture
+
+         Architectural Improvements
+         Larger Engine
+         ▪ 1SE, 2SA, 8 WGP, 4 RB+, 2MB GL2 Engine
+         ▪ 2.9G Fmax results in >11 TFLOPs (~30% higher)
+
+         Texture Subsystem
+         ▪ 2x Sampler Rate, Point sampling acceleration
+
+         Shader Subsystem
+         ▪ 2x Interpolation and Comparison rates
+         ▪ Floating point in SALU
+         ▪ Skip single-use VGPR writes
+
+         Raster Subsystem
+         ▪ Sub-batching allows hardware to be efficient
+         ▪ Programmable bin order
+
+         Memory Subsystem Improvements
+         ▪ LPDDR5 awareness
+         ▪ Improved compression
+
+
+
+21   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      AMD XDNA 2 Architectural Innovations
+      World’s First “Win24 Ready” NPU on x86 Processor
+
+         AMD XDNA 2 Architecture
+         Broad AI Model Support                                                                 AMD Ryzen AI “Strix” NPU
+         ▪ Generative AI, Unlocking new AI PC Experiences
+                                                                                 AIE     AIE       AIE       AIE        AIE       AIE     AIE    AIE
+                                                                                 Tile    Tile      Tile      Tile       Tile      Tile    Tile   Tile
+         Peak Performance
+         ▪ 50 INT8 TOPS                                                          AIE     AIE       AIE       AIE        AIE       AIE     AIE    AIE
+                                                                                 Tile    Tile      Tile      Tile       Tile      Tile    Tile   Tile
+         ▪ 50 Block FP16 TFLOPS
+                                                                                 AIE     AIE       AIE       AIE        AIE       AIE     AIE    AIE
+         Gen-on-Gen Improvements from Phoenix                                    Tile    Tile      Tile      Tile       Tile      Tile    Tile   Tile
+
+         ▪ 2x more concurrent spatial streams                                    AIE     AIE       AIE       AIE        AIE       AIE     AIE    AIE
+         ▪ 1.6x on-chip memory capacity                                          Tile    Tile      Tile      Tile       Tile      Tile    Tile   Tile
+
+
+         Advanced Features                                                                         Scratchpad SRAM & Global DMAs
+         ▪ Block floating point support
+         ▪ Enhanced support for non-linear functions (tanh, exp)                                   SoC-Level Infinity Fabric Interface
+
+         ▪ 50% weight sparsity
+
+         Improved Power Efficiency                                                                                                       Column-based
+                                                                                   Improve                 1.6x On-Chip
+         ▪ Per column power gating                                              Multi-Tasking:              Memory vs.                   Power Gating
+         ▪ Up to 2x Perf/W improvement over prior generation (8040 Series)   Up to 8x Concurrent           Previous Gen
+                                                                                   Isolated
+                                                                               Spatial streams
+22   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      AMD “Granite Ridge” SoC
+      “Zen 5” based Desktop CPU
+         CPU
+                                                                           CPU CORE                               CPU CORE              CPU CORE                             CPU CORE
+         ▪ Upto 2 x 8C16T – 1MB L2/Core, 32MB L3 CCDs
+         ▪ 512b datapath for FP, optimized for high frequency              CPU CORE                               CPU CORE              CPU CORE                             CPU CORE
+
+         ▪ Die-to-die Infinity Fabric                                                    32MB L3 Cache                                             32MB L3 Cache
+                                                                           CPU CORE                               CPU CORE              CPU CORE                             CPU CORE
+         ▪ Datapath – 32B/cycle port each
+                                                                           CPU CORE                               CPU CORE              CPU CORE                             CPU CORE
+         GPU
+         ▪ 1 WGP (2 CU) RDNA 2                                              SMU              Die-to-die Infinity Fabric                   SMU        Die-to-die Infinity Fabric
+
+         ▪ Datapath – 2 x 32B/cycle ports
+
+         IO                                                                                  Die-to-die Infinity Fabric                              Die-to-die Infinity Fabric
+         ▪ 128b DDR5 5600 MT/s
+
+
+
+
+                                                                X64 DDR5
+         ▪ 28L PCIe® Gen5                                                                                                        Infinity Fabric
+
+         ▪ 5 USB ports
+           − 3 USB3.3 Type-C                                                              RDNA 2                    Multimedia
+           − 1 USB3.2 Gen2 Type-A                                                     (1 Compute Unit)               Engines            PCIe 5.0    USB 3.2
+                                                                                                                                                                    FCH
+                                                                                                                                                                                System
+           − 1 USB2                                                                                                                                                            Manageme
+                                                                                                                                                    USB 2.0       SPI/eSPI
+
+
+
+
+                                                                X64 DDR5
+                                                                                                                                                                                  nt
+         ▪ 4 Simultaneous display streams                                             Display Controller                  VCN              28L      USB-C®         GPIO
+                                                                                                                                                                  Clocking
+                                                                                                                                                                                 Unit
+
+         ▪ I2C, SPI/eSPI, GPIO                                                          4 Display Support                 ACP
+
+
+         Package
+         ▪ Fully Compatible with AM5                                                                                      “Granite Ridge” SOC
+
+
+
+
+23   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      Summary: AMD Delivers Again!
+      "Zen 5"
+      ▪ On-cadence with major performance increase
+      ▪ Balanced cross-core 1T/2T instruction and data throughput
+      ▪ AVX512 with 512bit FP data-paths for throughput and AI uplift
+      ▪ Efficient, performant, configurable solutions which scale:
+          − "Zen 5" - peak performance / "Zen 5c" - efficient throughput
+          − Configurable FP and cache hierarchy
+          − Supports 4nm and 3nm
+
+      "Strix Point", "Granite Ridge"
+      ▪ Commanding Performance and Gaming Leadership with Granite Ridge
+          − Continuing our support of the AM5 infrastructure
+      ▪ With increased compute and efficiency across the entire chip, Strix
+        Point delivers a complete, uncompromising AI PC solution
+          − Continuing support in the FP8 infrastructure
+
+      AMD continues to drive Leadership Performance
+      and Efficiency
+
+
+24   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      Endnotes
+      GD-122: “Zen” is a codename for AMD architecture and is not a product name.
+      R5K-003: Testing by AMD performance labs as of 09/01/2020. IPC evaluated with a selection of 25 workloads running at a locked 4GHz frequency on 8-core "Zen 2" Ryzen 7
+      3800XT and "Zen 3" Ryzen 7 5800X desktop processors configured with Windows® 10, NVIDIA GeForce RTX 2080 Ti (451.77), Samsung 860 Pro SSD, and 2x8GB DDR4-3600.
+      Results may vary.
+      EPYC-038: Based on AMD internal testing as of 09/19/2022, geomean performance improvement at the same fixed-frequency on a 4th Gen AMD EPYC 9554 CPU compared
+      to a 3rd Gen AMD EPYC 7763 CPU using a select set of workloads (33) including est. SPECrate®2017_int_base, est. SPECrate®2017_fp_base, and representative server
+      workloads. SPEC®, SPEC CPU®, and SPECrate® are registered trademarks of the Standard Performance Evaluation Corporation. See www.spec.org for more information.
+      GNR-03: Testing as of May 2024 by AMD Performance labs. "Zen 5" system configured with: Ryzen 9 9950X GIGABYTE X670E AORUS MASTER motherboard, Balanced,
+      DDR5-6000, Radeon RX 7900 XTX, VBS=ON, SAM=ON, KRACKENX63 vs. "Zen 4" system configured with: Ryzen 7 7700X, ASUS ROG Crosshair X670E motherboard,
+      Balanced, DDR5-6000, Radeon RX 7900 XTX, VBS=ON, SAM=ON, KRAKENX62 {FixedFrequency=4.0 GHz}. Applications tested include: Handbrake, League of
+      Legends, FarCry 6, Puget Adobe Premiere Pro, 3DMark Physics, Kraken, Blender, Cinebench (n-thread), Geekbench, Octane, Speedometer, and WebXPRT. System
+      manufacturers may vary configurations, yielding different results. GNR-03.
+      CTT-001 - AMD testing as of 05/30/2024. The detailed results show average ns/day (nanoseconds per day) for the 2P Intel Xeon 8592+ system and the AMD 5th Gen EPYC (pre-
+      production silicon) system running the namd-stmv20m test of the NAMD 2.15alpha2 benchmark. EPYC test run results followed by Xeon test run results in parenthesis. • namd-
+      stmv20m: EPYC Normalized to Xeon 3.085x, 3.049x, 3.059x for an average of ~3.06x the performance/~206% higher performance System configurations: AMD: 2 x 128-core
+      AMD 5th Gen EPYC on AMD reference platform; Memory: 1.5 TB RAM; BIOS: Pre-production; BIOS options: SMT=OFF, NPS=4, OS: RHEL 9.4 kernel 5.14.0-
+      427.16.1.el9_4.x86_64; Kernel options: amd_iommu=on iommu=pt mitigations=off; Runtime options: Clear caches, NUMA Balancing 0, randomize_va_space 0, THP ON, CPU
+      Governor - Performance, Disable C2 States Intel: 2 x 64-core Intel Xeon 8592+ production system; Memory 1.0 TB RAM; Hyperthreading=OFF, Profile=Maximum Performance;
+      OS: RHEL 9.4 kernel 5.14.0-427.16.1.el9_4.x86_64; Kernel options: processor.max_cstate=1 intel_idle.max_cstate=0 iommu=pt mitigations=off; Runtime options: Clear caches,
+      NUMA Balancing 0, randomize_va_space 0, THP ON, CPU Governor=Performance Results may vary based on factors including but not limited to production silicon, system
+      configurations, software versions and final BIOS version and settings.
+      CTT-002: AMD internal testing as of 5/31/2024 on Llama2-7B-CHAT-HF comparing 2P 5th Gen EPYC 128C “Turin” (pre-production) powered server to 2P 5th Gen Intel Xeon
+      8592+ powered server. All testing with weights quantized to INT4 and with latency under msec. System Configurations: 2P 5th Gen EPYC 128-C pre-production silicon
+      (128C/256T) on AMD reference system, BIOS: pre-production (Determinism=Power, NPS=1), Memory: 1.5TB, OS: Ubuntu® 22.04.3 LTS | 5.15.0-105-generic. 2P Xeon Platinum
+      8952+ (64C/128T) production system, (SNC=Disabled), Memory: 1TB ; OS: Ubuntu 22.04.3 LTS | 5.15.0-94-generic Results may vary due to factors including but not limited to
+      production silicon, system configurations, software versions and BIOS settings.
+
+
+
+25   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+      Disclaimer & Attribution
+      The information presented in this document is for informational purposes only and may contain technical inaccuracies, omissions, and typographical errors.
+
+      The information contained herein is subject to change and may be rendered inaccurate for many reasons, including but not limited to product and roadmap changes, component
+      and motherboard version changes, new model and/or product releases, product differences between differing manufacturers, software changes, BIOS flashes, firmware upgrades,
+      or the like. AMD assumes no obligation to update or otherwise correct or revise this information. However, AMD reserves the right to revise this information and to make changes
+      from time to time to the content hereof without obligation of AMD to notify any person of such revisions or changes.
+
+      AMD MAKES NO REPRESENTATIONS OR WARRANTIES WITH RESPECT TO THE CONTENTS HEREOF AND ASSUMES NO RESPONSIBILITY FOR ANY
+      INACCURACIES, ERRORS, OR OMISSIONS THAT MAY APPEAR IN THIS INFORMATION.
+
+      AMD SPECIFICALLY DISCLAIMS ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE. IN NO EVENT WILL AMD BE
+      LIABLE TO ANY PERSON FOR ANY DIRECT, INDIRECT, SPECIAL OR OTHER CONSEQUENTIAL DAMAGES ARISING FROM THE USE OF ANY INFORMATION
+      CONTAINED HEREIN, EVEN IF AMD IS EXPRESSLY ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+
+      ATTRIBUTION
+      © 2024 Advanced Micro Devices, Inc. All rights reserved. AMD, the AMD Arrow logo and combinations thereof are trademarks of Advanced Micro Devices, Inc. in the United
+      States and/or other jurisdictions. Other names are for informational purposes only and may be trademarks of their respective owners.
+
+
+
+
+26   | NEXT GENERATION “ZEN 5” CORE | AUGUST 2024
+

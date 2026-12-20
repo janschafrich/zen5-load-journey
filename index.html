@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journey of a Load — AMD Zen 5</title>
+<meta name="description" content="Interactive walkthrough: how one load (mov rax, qword ptr [rbx]) travels through the AMD Zen 5 memory hierarchy with cold caches — TLB miss, page-table walk, cache miss, DRAM access and fill.">
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('z5-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="brand">
+    <h1>Journey of a Load <span class="brand-chip">AMD Zen 5</span></h1>
+    <p class="tagline"><code>mov rax, qword ptr [rbx]</code> on a Ryzen 9 9950X — caches &amp; TLBs start cold</p>
+  </div>
+  <div class="header-controls">
+    <div class="field">
+      <label for="scenario">Scenario</label>
+      <select id="scenario" autocomplete="off"></select>
+    </div>
+    <div class="field">
+      <label for="va-input">rbx = virtual address</label>
+      <form class="va-form" id="va-form" autocomplete="off" novalidate>
+        <input type="text" id="va-input" class="va-input" autocomplete="off" spellcheck="false" inputmode="text"
+               aria-describedby="va-error" placeholder="0x0000_7F69_5875_EA48">
+        <button type="submit" class="btn small">Set</button>
+        <button type="button" class="btn small ghost" id="va-reset" title="Reset to the example address">example</button>
+      </form>
+      <div class="va-error" id="va-error" role="alert"></div>
+    </div>
+    <label class="toggle" title="Show Zen 5 specific detail (shortcut D)">
+      <input type="checkbox" id="deep-toggle" autocomplete="off"> Zen 5 deep dive
+    </label>
+    <button type="button" class="btn" id="theme-toggle" aria-label="Switch colour theme">
+      <span class="ico" aria-hidden="true" id="theme-ico">◐</span><span id="theme-lbl">Theme</span>
+    </button>
+    <nav class="site-nav" aria-label="Site">
+      <a href="evidence.html">Evidence &amp; sources →</a>
+    </nav>
+  </div>
+</header>
+
+<noscript>
+  <div class="error-box">
+    <h2>JavaScript is required</h2>
+    <p>This walkthrough draws its diagram and runs a small simulator in your browser. Please enable JavaScript.
+       The <a href="evidence.html">evidence &amp; sources page</a> lists all numbers and quotes.</p>
+  </div>
+</noscript>
+
+<div id="page-error" class="page-error" hidden></div>
+
+<nav class="chapter-bar" id="chapter-bar" aria-label="Chapters"></nav>
+
+<main class="app-main" id="main">
+  <section class="card diagram-card" aria-label="Block diagram of the Zen 5 memory hierarchy">
+    <div id="diagram" class="z5-diagram"></div>
+  </section>
+
+  <article class="card narrative" id="narrative" aria-labelledby="step-title">
+    <div class="nar-meta">
+      <span class="step-count" id="step-count"></span>
+      <span class="chapter-tag" id="chapter-tag"></span>
+      <span class="badge" id="event-badge" hidden></span>
+    </div>
+    <div id="nar-live" aria-live="polite">
+      <h2 class="nar-title" id="step-title">Loading…</h2>
+      <div class="nar-body" id="step-body"></div>
+    </div>
+    <div class="nar-deep" id="step-deep" hidden></div>
+    <p class="deep-hint" id="deep-hint" hidden>More Zen 5 detail is available for this step —
+      <button type="button" class="linklike" id="deep-hint-btn">turn on the deep dive</button> (<kbd>D</kbd>).</p>
+    <div class="nar-cost" id="step-cost"></div>
+    <div class="nar-evidence">
+      <span class="field-label">Evidence</span>
+      <div class="chips" id="step-facts"></div>
+    </div>
+    <section class="whatif" id="whatif" hidden aria-labelledby="whatif-h">
+      <h3 id="whatif-h">What if…?</h3>
+      <p>The machine now holds the translation and the line. Run a second load and see what is reused.</p>
+      <div class="whatif-grid" id="whatif-grid"></div>
+    </section>
+  </article>
+</main>
+
+<div class="stepper" role="group" aria-label="Step controls">
+  <button type="button" class="btn" id="btn-first" title="First step (Home)" aria-label="First step"><span class="ico" aria-hidden="true">⏮</span></button>
+  <button type="button" class="btn" id="btn-prev" title="Previous step (←)"><span class="ico" aria-hidden="true">◀</span><span class="lbl">Prev</span></button>
+  <button type="button" class="btn primary play" id="btn-play" title="Play / pause (Space)"><span class="ico" aria-hidden="true" id="play-ico">▶</span><span class="lbl" id="play-lbl">Play</span></button>
+  <button type="button" class="btn" id="btn-next" title="Next step (→)"><span class="lbl">Next</span><span class="ico" aria-hidden="true">▶</span></button>
+  <button type="button" class="btn" id="btn-last" title="Last step (End)" aria-label="Last step"><span class="ico" aria-hidden="true">⏭</span></button>
+  <div class="step-slider-wrap">
+    <label for="step-slider" class="visually-hidden">Step</label>
+    <input type="range" id="step-slider" class="step-slider" min="1" max="1" value="1">
+    <span class="step-pos" id="step-pos"></span>
+  </div>
+  <span class="kbd-help"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play · <kbd>D</kbd> deep dive</span>
+</div>
+
+<section class="card panel-tabs" aria-label="Details">
+  <div class="tablist" role="tablist" aria-label="Detail panels">
+    <button type="button" class="tab" role="tab" id="tab-address" aria-controls="panel-address" aria-selected="true">Address</button>
+    <button type="button" class="tab" role="tab" id="tab-structures" aria-controls="panel-structures" aria-selected="false" tabindex="-1">Structures</button>
+    <button type="button" class="tab" role="tab" id="tab-latency" aria-controls="panel-latency" aria-selected="false" tabindex="-1">Latency</button>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="panel-address" aria-labelledby="tab-address" tabindex="0"></div>
+  <div class="tabpanel" role="tabpanel" id="panel-structures" aria-labelledby="tab-structures" tabindex="0" hidden></div>
+  <div class="tabpanel" role="tabpanel" id="panel-latency" aria-labelledby="tab-latency" tabindex="0" hidden></div>
+</section>
+
+<footer class="site-footer">
+  <p>Model assumptions: 5.0 GHz core clock for ns → cycles, ≈ 70 ns per cold DRAM access (each walk read included),
+     no prefetchers, illustrative page-table addresses. All latencies are approximate (≈).</p>
+  <p><a href="evidence.html">Evidence &amp; sources →</a></p>
+</footer>
+
+<script src="js/facts.js"></script>
+<script src="js/address.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/diagram.js"></script>
+<script src="js/app.js"></script>
+<script src="js/selftest.js"></script>
+</body>
+</html>
