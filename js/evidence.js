@@ -346,7 +346,7 @@
     cards.forEach(function (c) {
       var ok = kinds[c.getAttribute('data-kind')] !== false &&
         (!topic || c.getAttribute('data-topic') === topic) &&
-        terms.every(function (t) { return c._search.indexOf(t) !== -1; });
+        terms.every(function (t) { return c._search.indexOf(t) !== -1 || c.textContent.toLowerCase().includes(t); });
       c.classList.toggle('is-filtered', !ok);
       if (ok) shown++;
     });
