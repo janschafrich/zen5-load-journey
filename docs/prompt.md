@@ -18,4 +18,5 @@ L1D$ AMD Zen5:
 It is important to get the facts and transactions right.
 Lookup relevant specs on the web.
 Include a page providing evidence of the facts used.
+Distribute the ToDos between sub agents.
 ~/nextcloud/notes/0-attachments/memory-hierarchy.drawio.png
